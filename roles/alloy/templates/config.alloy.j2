@@ -1,0 +1,47 @@
+prometheus.exporter.unix "server_{{ inventory_hostname }}" {
+  disable_collectors = ["thermal_zone"]
+}
+
+prometheus.scrape "scrape_metrics" {
+  targets         = prometheus.exporter.unix.server_{{ inventory_hostname }}.targets
+  forward_to      = [prometheus.relabel.add_job_label.receiver]
+  scrape_interval = "10s"
+}
+
+prometheus.relabel "add_job_label" {
+   rule {
+    action       = "replace"
+    target_label = "job"
+    replacement  = "linux_metrics_{{ inventory_hostname }}"
+  }
+  forward_to = [prometheus.remote_write.prom_remote.receiver]
+}
+
+prometheus.remote_write "prom_remote" {
+  endpoint {
+    url = "http://{{ prometheus_server_ip }}:9090/api/v1/write"
+  }
+}
+
+
+
+local.file_match "server_{{ inventory_hostname }}" {
+  path_targets = [
+    {
+      "__path__"         = "/var/log/auth.log",
+      "job"              = "auth.log_{{ inventory_hostname }}",
+    },
+  ]
+  sync_period = "5s"
+}
+
+loki.source.file "server_{{ inventory_hostname }}" {
+  targets    = local.file_match.server_{{ inventory_hostname }}.targets
+  forward_to = [loki.write.loki.receiver]
+}
+
+loki.write "loki" {
+  endpoint {
+    url = "http://{{ loki_server_ip }}:3100/loki/api/v1/push"
+  }
+}

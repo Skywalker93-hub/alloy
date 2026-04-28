@@ -1,0 +1,5 @@
+- name: Basic configuration
+  hosts: all
+  become: true
+  roles:
+    - alloy

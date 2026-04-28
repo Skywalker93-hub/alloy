@@ -1,0 +1,53 @@
+---
+- name: Install baseline packages
+  ansible.builtin.apt:
+    name:
+      - gpg 
+    state: present
+
+- name: Create a directory if it does not exist
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: '0755'
+
+- name: Download Grafana GPG key
+  get_url:
+    url: https://apt.grafana.com/gpg-full.key
+    dest: /etc/apt/keyrings/grafana.asc
+    mode: '0644'
+
+- name: Adding Grafana repository
+  apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/grafana.asc] https://apt.grafana.com stable main"
+    filename: grafana
+    state: present
+    update_cache: yes
+
+- name: Install Alloy
+  apt:
+    name: alloy
+    state: latest
+
+- name: Add alloy user to adm group (for log access)
+  user:
+    name: alloy
+    groups: adm
+    append: yes
+  notify: Restart alloy
+     
+- name: Copy Alloy configuration template
+  template:
+    src: config.alloy.j2
+    dest: /etc/alloy/config.alloy
+    owner: alloy
+    group: alloy
+    mode: '0640'
+  notify: Restart alloy
+     
+- name: Enable and start Alloy service
+  systemd:
+    name: alloy
+    state: started
+    enabled: yes
+
